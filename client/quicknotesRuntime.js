@@ -3,6 +3,7 @@ import { appendQuicknoteEntry, getQuicknotesTarget } from "./api.js";
 import { createQuicknotesCapture } from "./quicknotesCapture.js";
 import { createQuicknotesStore } from "./quicknotesStore.js";
 
+export const lastQuicknote = ref(null);
 export const quicknotesCaptureState = ref({
   draft: "",
   busy: false,
@@ -14,6 +15,9 @@ export const quicknotesCapture = createQuicknotesCapture({
   store: createQuicknotesStore(),
   getTarget: getQuicknotesTarget,
   sendEntry: appendQuicknoteEntry,
+  onSaved: (receipt) => {
+    lastQuicknote.value = receipt;
+  },
   onChange: (value) => {
     quicknotesCaptureState.value = value;
   },

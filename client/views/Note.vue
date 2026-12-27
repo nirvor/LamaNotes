@@ -135,6 +135,18 @@
       class="lamanotes-note-title-rule border-theme-border"
     />
 
+    <QuickCapture
+      v-if="showCapture"
+      class="mb-4"
+      :model-value="capture.draft"
+      :busy="capture.busy"
+      :pending-count="capture.pendingCount"
+      :status="capture.status"
+      :message="capture.message"
+      @update:model-value="quickCapture.editDraft"
+      @submit="quickCapture.submit"
+    />
+
     <!-- Content -->
     <div
       ref="noteContent"
@@ -281,6 +293,12 @@ import {
   watch,
   watchEffect,
 } from "vue";
+import QuickCapture from "../components/quicknotes/QuickCapture.vue";
+import {
+  lastQuicknote,
+  quicknotesCapture as quickCapture,
+  quicknotesCaptureState as capture,
+} from "../quicknotesRuntime.js";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
 
 import {
@@ -289,6 +307,7 @@ import {
   createNote,
   deleteNote,
   getNote,
+  getQuicknotesTarget,
   getNotePublication,
   libraryNoteDeletedEvent,
   libraryNoteUpdatedEvent,
@@ -518,6 +537,41 @@ const documentSession = useDocumentSession({
   },
 });
 const editMode = documentSession.editMode;
+const captureId = ref("");
+const showCapture = computed(
+  () =>
+    canModify.value &&
+    !editMode.value &&
+    props.title === "Quicknotes" &&
+    note.value.title === props.title &&
+    !!captureId.value &&
+    captureId.value === note.value.noteId,
+);
+watch(
+  () => props.title,
+  async (title, _, onCleanup) => {
+    captureId.value = "";
+    if (title !== "Quicknotes" || !canModify.value) return;
+    let active = true;
+    onCleanup(() => { active = false; });
+    const target = await getQuicknotesTarget().catch(() => null);
+    if (active && target?.title === title) captureId.value = target.noteId;
+  },
+  { immediate: true },
+);
+watch(lastQuicknote, async (receipt) => {
+  if (!showCapture.value || receipt?.noteId !== captureId.value) return;
+  const previous = note.value;
+  try {
+    const current = await getNote(previous.title, { force: true });
+    if (lastQuicknote.value === receipt && showCapture.value &&
+        note.value === previous && current.noteId === receipt.noteId) {
+      note.value = current;
+    }
+  } catch (error) {
+    if (showCapture.value) apiErrorHandler(error, toast);
+  }
+});
 const unsavedChanges = documentSession.dirty;
 const noteContentDblClickHandler = documentSession.contentDblClickHandler;
 const noteContentPointerUpHandler = documentSession.contentPointerUpHandler;
